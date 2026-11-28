@@ -1,5 +1,13 @@
 package io.kotelliada.marky.core.designsystem.components
 
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -47,6 +55,49 @@ data class MarkyShortcut(
         /** Ctrl + [char] (⌘ on macOS). */
         fun ctrl(char: Char, shift: Boolean = false) = MarkyShortcut(Key.Letter(char), ctrl = true, shift = shift)
     }
+}
+
+/**
+ * True when [this] key press is [shortcut]: the letter (or Backspace, Esc) with exactly the
+ * shortcut's modifiers, where Ctrl means ⌘ on macOS. Key releases never match.
+ */
+fun KeyEvent.matches(shortcut: MarkyShortcut): Boolean =
+    type == KeyEventType.KeyDown && shortcut.matches(
+        key = key,
+        ctrlPressed = isCtrlPressed,
+        metaPressed = isMetaPressed,
+        shiftPressed = isShiftPressed,
+        altPressed = isAltPressed,
+        commandKey = usesCommandKey,
+    )
+
+/** Pure matching so it can be unit-tested; [commandKey] true reads Ctrl as the Command (meta) key. */
+internal fun MarkyShortcut.matches(
+    key: androidx.compose.ui.input.key.Key,
+    ctrlPressed: Boolean,
+    metaPressed: Boolean,
+    shiftPressed: Boolean,
+    altPressed: Boolean,
+    commandKey: Boolean,
+): Boolean {
+    val primary = if (commandKey) metaPressed else ctrlPressed
+    val other = if (commandKey) ctrlPressed else metaPressed
+    if (primary != ctrl || other || altPressed || shiftPressed != shift) return false
+    return key == this.key.composeKey()
+}
+
+private fun MarkyShortcut.Key.composeKey(): androidx.compose.ui.input.key.Key? = when (this) {
+    MarkyShortcut.Key.Backspace -> androidx.compose.ui.input.key.Key.Backspace
+    MarkyShortcut.Key.Escape -> androidx.compose.ui.input.key.Key.Escape
+    is MarkyShortcut.Key.Letter -> LetterKeys[char.lowercaseChar()]
+}
+
+private val LetterKeys: Map<Char, androidx.compose.ui.input.key.Key> = with(androidx.compose.ui.input.key.Key) {
+    mapOf(
+        'a' to A, 'b' to B, 'c' to C, 'd' to D, 'e' to E, 'f' to F, 'g' to G, 'h' to H, 'i' to I,
+        'j' to J, 'k' to K, 'l' to L, 'm' to M, 'n' to N, 'o' to O, 'p' to P, 'q' to Q, 'r' to R,
+        's' to S, 't' to T, 'u' to U, 'v' to V, 'w' to W, 'x' to X, 'y' to Y, 'z' to Z,
+    )
 }
 
 /** Platform names of the modifier keys, resolved from string resources. */

@@ -20,6 +20,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -52,7 +53,7 @@ import io.kotelliada.marky.core.designsystem.theme.markyFloatShadow
 import kotlinx.coroutines.delay
 
 /** What a Marky snackbar shows. [isError] adds the alert icon and keeps it up for 6 s instead of 4 s. */
-class MarkySnackbarVisuals(
+internal class MarkySnackbarVisuals(
     override val message: String,
     override val actionLabel: String? = null,
     val isError: Boolean = false,
@@ -62,24 +63,39 @@ class MarkySnackbarVisuals(
     override val withDismissAction: Boolean = false
 }
 
-/** Shows a Margin snackbar and suspends until it is dismissed or its action is pressed. */
-suspend fun SnackbarHostState.showMarkySnackbar(
-    message: String,
-    actionLabel: String? = null,
-    isError: Boolean = false,
-): SnackbarResult = showSnackbar(MarkySnackbarVisuals(message, actionLabel, isError))
+/** How a snackbar went away. */
+enum class MarkySnackbarResult { Dismissed, ActionPerformed }
+
+/**
+ * The queue of snackbars for one [MarkySnackbarHost]: one shows at a time, the next waits.
+ * Get one with [rememberMarkySnackbarHostState].
+ */
+@Stable
+class MarkySnackbarHostState {
+    internal val material = SnackbarHostState()
+
+    /** Shows a Margin snackbar and suspends until it is dismissed or its action is pressed. */
+    suspend fun showSnackbar(message: String, actionLabel: String? = null, isError: Boolean = false): MarkySnackbarResult =
+        when (material.showSnackbar(MarkySnackbarVisuals(message, actionLabel, isError))) {
+            SnackbarResult.ActionPerformed -> MarkySnackbarResult.ActionPerformed
+            SnackbarResult.Dismissed -> MarkySnackbarResult.Dismissed
+        }
+}
+
+@Composable
+fun rememberMarkySnackbarHostState(): MarkySnackbarHostState = remember { MarkySnackbarHostState() }
 
 /** 4 s, errors 6 s. */
 internal fun markySnackbarTimeoutMillis(isError: Boolean): Long = if (isError) 6_000L else 4_000L
 
 /**
- * Hosts snackbars from [hostState]. Placement is the screen's job: phone 12 dp above the bottom
- * bar or screen edge; desktop bottom left of the note pane, at most 440 dp wide.
- * A snackbar stays while it is hovered or focused, then gets its full time again.
+ * Hosts snackbars from [state]. Placement is the screen's job: phone 12 dp above the bottom
+ * bar or screen edge; desktop bottom left of the note pane, at most 440 dp wide
+ * ([MarkyLayoutDefaults]). A snackbar stays while it is hovered or focused, then gets its full time again.
  */
 @Composable
-fun MarkySnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
-    val data = hostState.currentSnackbarData ?: return
+fun MarkySnackbarHost(state: MarkySnackbarHostState, modifier: Modifier = Modifier) {
+    val data = state.material.currentSnackbarData ?: return
     key(data) {
         val visuals = data.visuals
         val isError = (visuals as? MarkySnackbarVisuals)?.isError ?: false
