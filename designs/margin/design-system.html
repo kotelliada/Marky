@@ -180,7 +180,7 @@
       </div>
 
       <div class="doc-sub" id="c-snackbar"><h3>Snackbar</h3>
-        <p>Short feedback that does not block. Used for failed imports, finished exports and deletions.</p>
+        <p>Short feedback that does not block. Used for failed imports, exports and saves, finished exports and deletions.</p>
         <dl class="doc-spec"><dt>Surface</dt><dd>inverse fill, on-inverse body-s text, radius-md, min 48 high</dd><dt>Action</dt><dd>Optional, inverse-accent label, 600</dd><dt>Placement</dt><dd>Phone: 12 above the bottom bar or screen edge. Desktop: bottom left of the note pane, max 440 wide.</dd><dt>Timing</dt><dd>4 s, errors 6 s; stays while hovered or focused</dd></dl>
         <div data-demo="snackbar"></div>
       </div>
@@ -278,6 +278,12 @@
           <tr><td class="muted">Import failed</td><td>Couldn’t import “scan.pdf”. Choose a Markdown (.md) file. [Choose file]</td></tr>
           <tr><td class="muted">Export finished</td><td>Exported “Lisbon trip.md”</td></tr>
           <tr><td class="muted">After deleting</td><td>Note deleted</td></tr>
+          <tr><td class="muted">Export failed</td><td>Couldn’t export “Lisbon trip.md”. Try again or choose another place. [Try again]</td></tr>
+          <tr><td class="muted">Saving failed</td><td>Couldn’t save “Lisbon trip”. Your changes are still here; Marky tries again as you type.</td></tr>
+          <tr><td class="muted">Device full</td><td>Couldn’t save “Lisbon trip”. This device is out of space. Free some space, then keep writing.</td></tr>
+          <tr><td class="muted">Pin or unpin failed</td><td>Couldn’t pin “Lisbon trip”. Try again. · Couldn’t unpin “Lisbon trip”. Try again.</td></tr>
+          <tr><td class="muted">Delete failed</td><td>Couldn’t delete “Lisbon trip”. Try again.</td></tr>
+          <tr><td class="muted">Image in preview, no alt text</td><td>Image</td></tr>
           <tr><td class="muted">Empty title</td><td>Untitled</td></tr>
           <tr><td class="muted">Empty body in edit mode</td><td>Write in Markdown…</td></tr>
           <tr><td class="muted">Note meta</td><td>Edited 3 h ago · 41 words</td></tr>
@@ -523,6 +529,8 @@ const D = {
   snackbar: () => panels(cells([
     ["Import failed, with action", M.snack({ icon: "alert", msg: "Couldn’t import “scan.pdf”. Choose a Markdown (.md) file.", action: "Choose file" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
     ["Export finished", M.snack({ msg: "Exported “Lisbon trip.md”" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
+    ["Export failed, with action", M.snack({ icon: "alert", msg: "Couldn’t export “Lisbon trip.md”. Try again or choose another place.", action: "Try again" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
+    ["Saving failed", M.snack({ icon: "alert", msg: "Couldn’t save “Lisbon trip”. Your changes are still here; Marky tries again as you type." }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
     ["Action · hover", M.snack({ msg: "Note deleted", action: "OK", state: "hover" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
     ["Action · focused", M.snack({ msg: "Note deleted", action: "OK", state: "focus" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"]], true)),
   empty: () => panels(cells([
@@ -563,7 +571,13 @@ const NODES = [
   ["Numbered list", "Numbers in Plex Mono, text-3.", "1. Export the note as .md\n2. Open it in any editor\n3. Import it back"],
   ["Checklist", "Tick it here; preview writes [x] back to the source.", "- [x] Book flights\n- [ ] Tram 28 pass\n- [ ] Sintra day trip"],
   ["Quote", "2 px accent rule, text-2.", "> Writing comes first. Nothing should ask you to organize before you write."],
-  ["Code block", "Language label, copy button, horizontal scroll instead of wrapping.", "```kotlin\nfun greet(name: String) {\n    println(\"Hello, $name\") // 1 note\n}\n```"]
+  ["Code block", "Language label, copy button, horizontal scroll instead of wrapping.", "```kotlin\nfun greet(name: String) {\n    println(\"Hello, $name\") // 1 note\n}\n```"],
+  ["Headings 4 to 6", "Rare in notes. H4 shares the H3 style and only the marker tells them apart; H5 and H6 step down to label-m SemiBold, H6 in text-2.", "#### Day 2\n##### Morning\n###### Optional"],
+  ["Strikethrough", "Dims to text-2 with a text-3 line, so struck text stays readable, like a checked task.", "Leave at ~~8:00~~ 7:30 to beat the queue."],
+  ["Horizontal rule", "A hairline, the same as between list rows. Any of ---, *** or ___.", "Day one is planned.\n\n---\n\nDay two is open."],
+  ["Table", "Hairline grid in a radius-sm frame, surface header row in SemiBold, body-m cells with 8 × 12 padding. Columns follow the :--: alignment (numbers right aligned, tabular). Scrolls sideways instead of squeezing columns.", "| Day | Plan | Cost |\n| --- | --- | ---: |\n| Fri | Alfama walk | 0 |\n| Sat | Sintra | 24 |"],
+  ["Image", "Images are out of scope, so only the alt text shows, in a dashed frame like the empty-state glyph. With no alt text it reads Image. Nothing is loaded.", "Map of the route: ![Tram 28 route](https://example.com/tram28.png)"],
+  ["Raw HTML", "Shown exactly as written in mono text-3, never interpreted. A block of HTML keeps its line breaks; inline tags sit in the text.", "<details>\n<summary>Packing list</summary>\n</details>\n\nPress <kbd>Esc</kbd> to close."]
 ];
 D.nodes = () => `<div class="doc-nodes mk"><div class="doc-node doc-node--head"><div>Node</div><div>Edit mode</div><div>Preview</div></div>${NODES.map(([n, w, md]) => `<div class="doc-node"><div class="doc-node__name"><b>${n}</b><span>${w}</span></div><div class="doc-node__src">${M.source(md, { noCaret: true })}</div><div>${M.render(md)}</div></div>`).join("")}</div>`;
 

@@ -224,8 +224,11 @@ M.bottombar = () => `<div class="mk-bottombar">${M.btn({ v: "primary", size: "l"
 function inline(s) {
   const codes = [];
   s = esc(s).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
-  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+  s = s.replace(/&lt;(\/?[a-zA-Z][\s\S]*?)&gt;/g, '<span class="mk-md-html-inline">&lt;$1&gt;</span>')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt) => `<span class="mk-md-img" role="img" aria-label="${alt || "Image"}">${alt || "Image"}</span>`)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+    .replace(/~~([^~]+)~~/g, "<del>$1</del>")
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a class="mk-md-link" href="$2" target="_blank" rel="noopener">$1</a>');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code class="mk-md-ic">${codes[i]}</code>`);
 }
@@ -241,6 +244,7 @@ function hlCode(s) {
   return out + esc(s.slice(last));
 }
 const TASK = /^\s*- \[( |x)\] (.*)/, ITEM = /^(\s*)([-*]|\d+\.) (.*)/;
+const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/, HTML_BLOCK = /^ {0,3}<\/?[a-zA-Z][^>]*>/;
 function parseList(L, i, indent) {
   const tag = /^\s*\d+\./.test(L[i]) ? "ol" : "ul"; let html = "";
   while (i < L.length) {
@@ -262,7 +266,17 @@ M.render = (md, { interactive = true } = {}) => {
       out += `<div class="mk-code"><div class="mk-code__head"><span>${esc(lang)}</span><button type="button" class="mk-code__copy" data-act="copy">${M.icon("copy")}<span>Copy</span></button></div><pre><code>${buf.map(x => `<span class="mk-ln">${hlCode(x) || " "}</span>`).join("")}</code></pre></div>`;
       continue;
     }
-    if ((m = l.match(/^(#{1,3}) (.*)/))) { const n = m[1].length; out += `<div class="mk-md-h mk-md-h${n}" role="heading" aria-level="${n + 1}"><span class="mk-md-mark" aria-hidden="true">${m[1]}</span>${inline(m[2])}</div>`; i++; continue; }
+    if (/^ {0,3}([-*_])( *\1){2,} *$/.test(l)) { out += '<hr class="mk-md-rule">'; i++; continue; }
+    if (/^\s*\|/.test(l) && i + 1 < L.length && TABLE_SEP.test(L[i + 1])) {
+      const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      const align = cells(L[i + 1]).map(c => /^:-+:$/.test(c) ? ' class="is-center"' : /^-+:$/.test(c) ? ' class="is-right"' : "");
+      const head = cells(L[i]); i += 2; const rows = [];
+      while (i < L.length && /^\s*\|/.test(L[i])) rows.push(cells(L[i++]));
+      out += `<div class="mk-md-table" role="region" aria-label="Table" tabindex="0"><table><thead><tr>${head.map((c, j) => `<th${align[j] || ""}>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${head.map((_, j) => `<td${align[j] || ""}>${inline(r[j] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      continue;
+    }
+    if (HTML_BLOCK.test(l)) { const b = []; while (i < L.length && L[i].trim()) b.push(L[i++]); out += `<pre class="mk-md-html">${esc(b.join("\n"))}</pre>`; continue; }
+    if ((m = l.match(/^(#{1,6}) (.*)/))) { const n = m[1].length; out += `<div class="mk-md-h mk-md-h${n}" role="heading" aria-level="${Math.min(n + 1, 6)}"><span class="mk-md-mark" aria-hidden="true">${m[1]}</span>${inline(m[2])}</div>`; i++; continue; }
     if (l.startsWith(">")) { const b = []; while (i < L.length && L[i].startsWith(">")) b.push(L[i++].replace(/^>\s?/, "")); out += `<blockquote class="mk-md-quote"><p>${inline(b.join(" "))}</p></blockquote>`; continue; }
     if (TASK.test(l)) {
       let items = "";
@@ -270,7 +284,7 @@ M.render = (md, { interactive = true } = {}) => {
       out += `<ul class="mk-md-tasks">${items}</ul>`; continue;
     }
     if (ITEM.test(l)) { const r = parseList(L, i, l.match(ITEM)[1].length); out += r[0]; i = r[1]; continue; }
-    const b = []; while (i < L.length && L[i].trim() && !/^(#{1,3} |>|```|\s*([-*]|\d+\.) )/.test(L[i])) b.push(L[i++]);
+    const b = []; while (i < L.length && L[i].trim() && !/^(#{1,6} |>|```|\s*([-*]|\d+\.) |\s*\||<[a-zA-Z\/])/.test(L[i]) && !/^ {0,3}([-*_])( *\1){2,} *$/.test(L[i])) b.push(L[i++]);
     out += `<p>${inline(b.join(" "))}</p>`;
   }
   return `<div class="mk-md">${out}</div>`;
@@ -278,14 +292,21 @@ M.render = (md, { interactive = true } = {}) => {
 
 /* ---------- Markdown editor (raw source with syntax tinting) ---------- */
 function synLine(l) {
-  let m = l.match(/^(#{1,3} )(.*)/);
+  let m = l.match(/^(#{1,6} )(.*)/);
   if (m) return `<span class="mk-syn">${m[1]}</span><span class="mk-syn-h">${esc(m[2])}</span>`;
+  if (/^ {0,3}([-*_])( *\1){2,} *$/.test(l)) return `<span class="mk-syn">${esc(l)}</span>`;
+  if (TABLE_SEP.test(l) && /\|/.test(l)) return `<span class="mk-syn">${esc(l)}</span>`;
+  if (HTML_BLOCK.test(l)) return `<span class="mk-syn-html">${esc(l)}</span>`;
   const codes = [];
   let s = esc(l).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
   s = s.replace(/^(\s*)(- \[[ x]\] |[-*] |\d+\. |&gt; ?)/, '$1<span class="mk-syn">$2</span>');
+  s = s.replace(/&lt;(\/?[a-zA-Z][\s\S]*?)&gt;/g, '<span class="mk-syn-html">&lt;$1&gt;</span>');
+  s = s.replace(/~~([^~]+)~~/g, '<span class="mk-syn">~~</span><span class="mk-syn-del">$1</span><span class="mk-syn">~~</span>');
+  s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<span class="mk-syn">![</span><span class="mk-syn-link">$1</span><span class="mk-syn">](</span><span class="mk-syn-url">$2</span><span class="mk-syn">)</span>');
+  if (/^\s*\|/.test(l)) s = s.replace(/\|/g, '<span class="mk-syn">|</span>');
   s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<span class="mk-syn">*</span><em>$2</em><span class="mk-syn">*</span>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<span class="mk-syn">**</span><b>$1</b><span class="mk-syn">**</span>');
-  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<span class="mk-syn">[</span><span class="mk-syn-link">$1</span><span class="mk-syn">](</span><span class="mk-syn-url">$2</span><span class="mk-syn">)</span>');
+  s = s.replace(/(?<!!)\[([^\]]+)\]\(([^)]+)\)/g, '<span class="mk-syn">[</span><span class="mk-syn-link">$1</span><span class="mk-syn">](</span><span class="mk-syn-url">$2</span><span class="mk-syn">)</span>');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<span class="mk-syn">\`</span>${codes[i]}<span class="mk-syn">\`</span>`);
 }
 M.source = (md, { sel, caretAfter, caretEnd, noCaret } = {}) => {

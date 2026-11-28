@@ -302,6 +302,27 @@ button.mk-field:focus-visible { outline: 2px solid var(--mk-focus); outline-offs
 .mk-md-link { color: var(--mk-accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; border-radius: 2px; }
 .mk-md-link:hover, .mk-md-link.is-hover { text-decoration-thickness: 2px; }
 .mk-md-link:active, .mk-md-link.is-pressed { color: var(--mk-accent-pressed); background: var(--mk-accent-soft); }
+/* Headings 4 to 6: H4 shares the H3 style (the marker tells them apart); H5 and H6 step down to label-m 600. */
+.mk-md-h4 { font: var(--mk-type-title-s); }
+.mk-md-h5 { font: var(--mk-type-label-m); font-weight: 600; }
+.mk-md-h6 { font: var(--mk-type-label-m); font-weight: 600; color: var(--mk-text-2); }
+/* Strikethrough: dims to text-2 with a text-3 line, readable like a checked task. */
+.mk-md del { color: var(--mk-text-2); text-decoration: line-through; text-decoration-color: var(--mk-text-3); text-decoration-thickness: 1px; }
+/* Horizontal rule: a hairline, like the list dividers. */
+.mk-md-rule { height: 0; margin: 4px 0; border: 0; border-top: 1px solid var(--mk-border); }
+/* Table: hairlines, a surface header row, scrolls sideways instead of squeezing columns. */
+.mk-md-table { min-width: 0; overflow-x: auto; border: 1px solid var(--mk-border); border-radius: var(--mk-radius-sm); }
+.mk-md-table table { border-collapse: collapse; min-width: 100%; font: var(--mk-type-body-m); }
+.mk-md-table th, .mk-md-table td { padding: 8px 12px; text-align: left; vertical-align: top; white-space: nowrap; border-top: 1px solid var(--mk-border); }
+.mk-md-table th + th, .mk-md-table td + td { border-left: 1px solid var(--mk-border); }
+.mk-md-table thead th { border-top: 0; background: var(--mk-surface); font-weight: 600; }
+.mk-md-table .is-center { text-align: center; }
+.mk-md-table .is-right { text-align: right; font-variant-numeric: tabular-nums; }
+/* Image: images are out of scope, so only the alt text shows, in a dashed frame like the empty-state glyph. */
+.mk-md-img { font: 400 .86em var(--mk-font-mono); color: var(--mk-text-3); border: 1px dashed var(--mk-border-strong); border-radius: var(--mk-radius-xs); padding: 0 4px; }
+/* Raw HTML: shown as written, in mono text-3 (machine text); never interpreted. */
+.mk-md-html { font: var(--mk-type-code); color: var(--mk-text-3); white-space: pre-wrap; margin: 0; }
+.mk-md-html-inline { font: 400 .86em var(--mk-font-mono); color: var(--mk-text-3); }
 
 .mk-code { min-width: 0; overflow: hidden; border: 1px solid var(--mk-border); border-radius: var(--mk-radius-sm); background: var(--mk-code-bg); }
 .mk-code__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--mk-border); font: var(--mk-type-overline); letter-spacing: .14em; text-transform: uppercase; color: var(--mk-text-3); }
@@ -327,6 +348,8 @@ button.mk-field:focus-visible { outline: 2px solid var(--mk-focus); outline-offs
 .mk-editor .mk-syn-url { color: var(--mk-text-3); }
 .mk-editor .mk-syn-link { text-decoration: underline; text-decoration-color: var(--mk-border-strong); text-underline-offset: 3px; }
 .mk-editor .mk-syn-fence { color: var(--mk-text-2); }
+.mk-editor .mk-syn-del { text-decoration: line-through; text-decoration-color: var(--mk-text-3); }
+.mk-editor .mk-syn-html { color: var(--mk-text-3); }
 .mk-sel { background: var(--mk-selection); border-radius: 2px; }
 .mk-caret { display: inline-block; width: 2px; height: 1.2em; margin: 0 -1px; background: var(--mk-accent); vertical-align: -.25em; animation: mk-blink 1.1s steps(1) infinite; }
 @keyframes mk-blink { 50% { opacity: 0; } }
