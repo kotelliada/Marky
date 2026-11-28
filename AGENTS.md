@@ -134,9 +134,9 @@ build-logic/                  Convention plugins (kmp.library, cmp.library, cmp.
 :core:domain                  Result/DataError, Note/NoteSearchResult/HighlightedText models, NoteRepository and NoteFileCodec interfaces.
 :core:database                Room: NoteEntity, NoteFts, NoteDao, MarkyDatabase, per-platform database builders (androidMain/iosMain/desktopMain).
 :core:data                    RoomNoteRepository + mappers, FTS query/snippet helpers, coreDataModule (Koin), MarkdownNoteFileCodec (import/export file rules), sample notes (seeded on first launch).
-:core:presentation            UiText, ObserveAsEvents, MarkdownFileType (exposes :core:filepicker to features).
+:core:presentation            UiText, ObserveAsEvents, ApplicationScope, TimeSince (time since last edit), MarkdownFileType (exposes :core:filepicker to features).
 :core:designsystem            Margin: theme, colors, typography (IBM Plex fonts), icons, dimens, all components.
-:core:markdown                JetBrains Markdown parsing, plain text for previews and search, toolbar text transforms.
+:core:markdown                JetBrains Markdown parsing: preview blocks, editor syntax spans, task toggles, toolbar transforms, plain text for previews and search.
 :core:filepicker              Generic, app-independent open/save file pickers for any FileType (expect/actual). No Marky dependencies.
 :feature:<name>:domain|data|presentation
 ```
@@ -159,7 +159,7 @@ Rules:
 - `:core:filepicker` depends on no other project module and carries no app strings (callers pass dialog titles), so it can be reused in other apps. Marky-specific file rules live in `NoteFileCodec` (`:core:domain`, implemented in `:core:data`).
 - Only `:core:data` depends on `:core:database`. Room entities never leave the data layer; the platform database builder is provided through a Koin platform module (`coreDataPlatformModule`).
 - Koin is started exactly once per platform through `initKoin()` in `:composeApp`: `MarkyApplication` (Android), `main()` (desktop), `iOSApp.init` (iOS). New feature modules are registered there. Time comes from an injected `kotlin.time.Clock` (`Clock.System` in `coreDataModule`).
-- `domain` depends on `core:domain` only. `presentation` may use its own domain plus `core:domain`, `core:presentation` and `core:designsystem`.
+- `domain` depends on `core:domain` only. `presentation` may use its own domain plus `core:domain`, `core:presentation` and `core:designsystem`. Exception: `:feature:note:presentation` also uses `:core:markdown` (pure Kotlin, no app dependencies) for the preview, the editor tint and the toolbar.
 - Strings, drawables and fonts live in the owning module's `src/commonMain/composeResources/`.
 - Platform code goes in `androidMain` / `iosMain` / `desktopMain` behind `expect`/`actual` or an interface.
 - No hard-coded versions; everything goes through `gradle/libs.versions.toml`.

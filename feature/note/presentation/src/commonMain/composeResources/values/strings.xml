@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Note screen (design-system.html "Writing for Marky", marky.js). -->
+    <string name="back_to_notes">Back to notes</string>
+    <string name="mode_edit">Edit</string>
+    <string name="mode_preview">Preview</string>
+    <string name="pin_to_top">Pin to top</string>
+    <string name="unpin">Unpin</string>
+    <string name="more_actions">More actions</string>
+    <string name="export_as_md">Export as .md</string>
+    <string name="delete_note">Delete note</string>
+    <string name="untitled">Untitled</string>
+
+    <!-- Note meta: "Edited 3 h ago · 41 words" -->
+    <string name="note_meta">Edited %1$s · %2$s</string>
+    <plurals name="word_count">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+
+    <!-- Preview -->
+    <string name="nothing_to_preview">Nothing to preview</string>
+    <string name="nothing_to_preview_body">This note is empty. Switch to Edit and start writing.</string>
+    <string name="edit_note">Edit note</string>
+    <string name="image">Image</string>
+
+    <!-- Delete confirmation -->
+    <string name="delete_title">Delete “%1$s”?</string>
+    <string name="delete_body">The note is removed from this device. This can’t be undone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+
+    <!-- Snackbars -->
+    <string name="exported">Exported “%1$s”</string>
+    <string name="export_failed">Couldn’t export “%1$s”. Try again or choose another place.</string>
+    <string name="try_again">Try again</string>
+    <string name="save_failed">Couldn’t save “%1$s”. Your changes are still here; Marky tries again as you type.</string>
+    <string name="device_full">Couldn’t save “%1$s”. This device is out of space. Free some space, then keep writing.</string>
+    <string name="pin_failed">Couldn’t pin “%1$s”. Try again.</string>
+    <string name="unpin_failed">Couldn’t unpin “%1$s”. Try again.</string>
+    <string name="delete_failed">Couldn’t delete “%1$s”. Try again.</string>
+</resources>
