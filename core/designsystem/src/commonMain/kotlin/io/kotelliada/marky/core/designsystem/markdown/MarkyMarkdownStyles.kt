@@ -24,7 +24,14 @@ data class MarkyMarkdownStyles(
     val strong: SpanStyle,
     val emphasis: SpanStyle,
     val strongEmphasis: SpanStyle,
+    /** Inline code text; its surface box and border come from [appendMarkyInlineCode]. */
     val inlineCode: SpanStyle,
+    /** Struck text dims to text-2, readable like a checked task. */
+    val strikethrough: SpanStyle,
+    /** An image's alt text; its dashed frame comes from [appendMarkyImage]. */
+    val imageAlt: SpanStyle,
+    /** Raw inline HTML, shown as written. */
+    val inlineHtml: SpanStyle,
     val link: TextLinkStyles,
     val searchHighlight: SpanStyle,
     // Code block tokens
@@ -40,6 +47,8 @@ data class MarkyMarkdownStyles(
     val editorLinkText: SpanStyle,
     val editorUrl: SpanStyle,
     val editorFence: SpanStyle,
+    val editorStrikethrough: SpanStyle,
+    val editorHtml: SpanStyle,
 )
 
 /** The Markdown span styles for the current theme. */
@@ -53,7 +62,11 @@ internal fun markdownStyles(c: MarkyColors, t: MarkyTypography): MarkyMarkdownSt
         strong = SpanStyle(fontWeight = FontWeight.SemiBold),
         emphasis = SpanStyle(fontStyle = FontStyle.Italic),
         strongEmphasis = SpanStyle(fontWeight = FontWeight.SemiBold, fontStyle = FontStyle.Italic),
-        inlineCode = SpanStyle(fontFamily = t.mono, fontWeight = FontWeight.Normal, fontSize = 0.86.em, background = c.surface),
+        inlineCode = SpanStyle(fontFamily = t.mono, fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal, fontSize = 0.86.em),
+        // CSS draws the line in text-3; Compose draws it in the text color, so it is text-2 here.
+        strikethrough = SpanStyle(color = c.text2, textDecoration = TextDecoration.LineThrough),
+        imageAlt = SpanStyle(fontFamily = t.mono, fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal, fontSize = 0.86.em, color = c.text3),
+        inlineHtml = SpanStyle(fontFamily = t.mono, fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal, fontSize = 0.86.em, color = c.text3),
         link = TextLinkStyles(
             style = linkStyle,
             hoveredStyle = linkStyle,
@@ -71,5 +84,7 @@ internal fun markdownStyles(c: MarkyColors, t: MarkyTypography): MarkyMarkdownSt
         editorLinkText = SpanStyle(textDecoration = TextDecoration.Underline),
         editorUrl = SpanStyle(color = c.text3),
         editorFence = SpanStyle(color = c.text2),
+        editorStrikethrough = SpanStyle(textDecoration = TextDecoration.LineThrough),
+        editorHtml = SpanStyle(color = c.text3),
     )
 }

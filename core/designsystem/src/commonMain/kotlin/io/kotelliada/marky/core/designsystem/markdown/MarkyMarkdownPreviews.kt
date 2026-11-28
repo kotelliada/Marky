@@ -2,6 +2,7 @@ package io.kotelliada.marky.core.designsystem.markdown
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -31,18 +32,21 @@ import io.kotelliada.marky.core.designsystem.preview.MarkyPreviewPanels
 // Preview-only helpers. They imitate the design's sample rendering with a few regexes so each
 // node can be shown with realistic content; real parsing comes from JetBrains Markdown.
 
-private val InlinePattern = Regex("""\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[([^\]]+)]\(([^)\s]+)\)""")
+private val InlinePattern = Regex("""\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|(?<!!)\[([^\]]+)]\(([^)\s]+)\)|~~([^~]+)~~|!\[([^\]]*)]\([^)\s]+\)|(</?[a-zA-Z][^>]*>)""")
 
 private fun inline(text: String, s: MarkyMarkdownStyles, linkStyles: TextLinkStyles = s.link): AnnotatedString = buildAnnotatedString {
     var last = 0
     InlinePattern.findAll(text).forEach { m ->
         append(text.substring(last, m.range.first))
-        val (bold, em, code, linkText, url) = m.destructured
+        val g = m.groupValues
         when {
-            bold.isNotEmpty() -> withStyle(s.strong) { append(bold) }
-            em.isNotEmpty() -> withStyle(s.emphasis) { append(em) }
-            code.isNotEmpty() -> withStyle(s.inlineCode) { append(code) }
-            else -> withLink(LinkAnnotation.Url(url, linkStyles)) { append(linkText) }
+            g[1].isNotEmpty() -> withStyle(s.strong) { append(g[1]) }
+            g[2].isNotEmpty() -> withStyle(s.emphasis) { append(g[2]) }
+            g[3].isNotEmpty() -> appendMarkyInlineCode(g[3], s)
+            g[4].isNotEmpty() -> withLink(LinkAnnotation.Url(g[5], linkStyles)) { append(g[4]) }
+            g[6].isNotEmpty() -> withStyle(s.strikethrough) { append(g[6]) }
+            g[8].isNotEmpty() -> withStyle(s.inlineHtml) { append(g[8]) }
+            else -> appendMarkyImage(g[7].ifEmpty { "Image" }, s)
         }
         last = m.range.last + 1
     }
@@ -78,7 +82,13 @@ private class PreviewSyntaxTint(private val s: MarkyMarkdownStyles) : VisualTran
                     line.startsWith("```") -> { inFence = !inFence; style(s.editorSyntax, 0, line.length) }
                     inFence -> style(s.editorFence, 0, line.length)
                     else -> {
-                        Regex("""^(#{1,3} )(.*)""").find(line)?.let { style(s.editorSyntax, 0, it.groups[1]!!.value.length); style(s.editorHeading, it.groups[1]!!.value.length, line.length) }
+                        if (Regex("""^ {0,3}([-*_])( *\1){2,} *$|^\|[ :|-]*-[ :|-]*$""").matches(line)) { style(s.editorSyntax, 0, line.length); offset += line.length + 1; return@forEach }
+                        if (line.startsWith("|")) Regex("""\|""").findAll(line).forEach { style(s.editorSyntax, it.range.first, it.range.first + 1) }
+                        Regex("""</?[a-zA-Z][^>]*>""").findAll(line).forEach { style(s.editorHtml, it.range.first, it.range.last + 1) }
+                        Regex("""~~([^~]+)~~""").findAll(line).forEach { m ->
+                            style(s.editorSyntax, m.range.first, m.range.first + 2); style(s.editorStrikethrough, m.range.first + 2, m.range.last - 1); style(s.editorSyntax, m.range.last - 1, m.range.last + 1)
+                        }
+                        Regex("""^(#{1,6} )(.*)""").find(line)?.let { style(s.editorSyntax, 0, it.groups[1]!!.value.length); style(s.editorHeading, it.groups[1]!!.value.length, line.length) }
                         Regex("""^(\s*)(- \[[ x]] |[-*] |\d+\. |> ?)""").find(line)?.let { val g = it.groups[2]!!; style(s.editorSyntax, g.range.first, g.range.last + 1) }
                         Regex("""\*\*([^*]+)\*\*""").findAll(line).forEach { m ->
                             style(s.editorSyntax, m.range.first, m.range.first + 2); style(s.editorStrong, m.range.first + 2, m.range.last - 1); style(s.editorSyntax, m.range.last - 1, m.range.last + 1)
@@ -87,7 +97,7 @@ private class PreviewSyntaxTint(private val s: MarkyMarkdownStyles) : VisualTran
                             style(s.editorSyntax, m.range.first, m.range.first + 1); style(s.editorEmphasis, m.range.first + 1, m.range.last); style(s.editorSyntax, m.range.last, m.range.last + 1)
                         }
                         Regex("""`[^`]+`""").findAll(line).forEach { m -> style(s.editorSyntax, m.range.first, m.range.first + 1); style(s.editorSyntax, m.range.last, m.range.last + 1) }
-                        Regex("""\[([^\]]+)]\(([^)]+)\)""").findAll(line).forEach { m ->
+                        Regex("""!?\[([^\]]*)]\(([^)]+)\)""").findAll(line).forEach { m ->
                             val t = m.groups[1]!!.range; val u = m.groups[2]!!.range
                             style(s.editorSyntax, m.range.first, t.first); style(s.editorLinkText, t.first, t.last + 1)
                             style(s.editorSyntax, t.last + 1, u.first); style(s.editorUrl, u.first, u.last + 1); style(s.editorSyntax, m.range.last, m.range.last + 1)
@@ -271,6 +281,107 @@ private fun AllNodesPreview() {
                 MarkyMarkdownNumberedItem(3, inline("Start a line with `>` for a quote", s))
             }
             MarkyMarkdownQuote(AnnotatedString("Your notes stay on this device unless you export them."))
+        }
+    }
+}
+
+// ---------- Nodes designed after the first set: H4–H6, strikethrough, rule, table, image, HTML ----------
+
+@Preview(name = "Headings 4 to 6", widthDp = 880)
+@Composable
+private fun HeadingsFourToSixPreview() {
+    NodePair("#### Day 2\n##### Morning\n###### Optional") {
+        MarkyMarkdownHeading(4, AnnotatedString("Day 2"), isFirst = true)
+        MarkyMarkdownHeading(5, AnnotatedString("Morning"))
+        MarkyMarkdownHeading(6, AnnotatedString("Optional"))
+    }
+}
+
+@Preview(name = "Strikethrough", widthDp = 880)
+@Composable
+private fun StrikethroughPreview() {
+    val md = "Leave at ~~8:00~~ 7:30 to beat the queue."
+    NodePair(md) { MarkyMarkdownParagraph(inline(md, markyMarkdownStyles())) }
+}
+
+@Preview(name = "Horizontal rule", widthDp = 880)
+@Composable
+private fun RulePreview() {
+    NodePair("Day one is planned.\n\n---\n\nDay two is open.") {
+        MarkyMarkdownParagraph(AnnotatedString("Day one is planned."))
+        MarkyMarkdownRule()
+        MarkyMarkdownParagraph(AnnotatedString("Day two is open."))
+    }
+}
+
+@Preview(name = "Table · alignments, fills the column", widthDp = 880)
+@Composable
+private fun TablePreview() {
+    NodePair("| Day | Plan | Cost |\n| --- | --- | ---: |\n| Fri | Alfama walk | 0 |\n| Sat | Sintra | 24 |") {
+        MarkyMarkdownTable(
+            header = listOf(AnnotatedString("Day"), AnnotatedString("Plan"), AnnotatedString("Cost")),
+            rows = listOf(
+                listOf(AnnotatedString("Fri"), AnnotatedString("Alfama walk"), AnnotatedString("0")),
+                listOf(AnnotatedString("Sat"), AnnotatedString("Sintra"), AnnotatedString("24")),
+            ),
+            alignments = listOf(MarkyTableAlignment.Start, MarkyTableAlignment.Start, MarkyTableAlignment.End),
+        )
+    }
+}
+
+@Preview(name = "Table · wider than the column scrolls, centered column, missing cells", widthDp = 880)
+@Composable
+private fun TableWidePreview() {
+    MarkyPreviewPanels(panelWidth = 420.dp) {
+        val s = markyMarkdownStyles()
+        MarkyMarkdownTable(
+            header = listOf(AnnotatedString("Stop"), AnnotatedString("Line"), AnnotatedString("Notes on the route and the timetable")),
+            rows = listOf(
+                listOf(AnnotatedString("Martim Moniz"), AnnotatedString("28"), inline("First tram at **6:00**, use `Viva Viagem`", s)),
+                listOf(AnnotatedString("Prazeres")),
+            ),
+            alignments = listOf(MarkyTableAlignment.Start, MarkyTableAlignment.Center, MarkyTableAlignment.Start),
+        )
+    }
+}
+
+@Preview(name = "Image · alt text, no alt text", widthDp = 880)
+@Composable
+private fun ImagePreview() {
+    val md = "Map of the route: ![Tram 28 route](https://example.com/tram28.png) and ![](x.png)"
+    NodePair(md) { MarkyMarkdownParagraph(inline(md, markyMarkdownStyles())) }
+}
+
+@Preview(name = "Raw HTML · block and inline", widthDp = 880)
+@Composable
+private fun HtmlPreview() {
+    NodePair("<details>\n<summary>Packing list</summary>\n</details>\n\nPress <kbd>Esc</kbd> to close.") {
+        MarkyMarkdownHtmlBlock("<details>\n<summary>Packing list</summary>\n</details>")
+        MarkyMarkdownParagraph(inline("Press <kbd>Esc</kbd> to close.", markyMarkdownStyles()))
+    }
+}
+
+@Preview(name = "Inline code · frame, wrapping across lines, in a heading", widthDp = 880)
+@Composable
+private fun InlineCodePreview() {
+    MarkyPreviewPanels(panelWidth = 300.dp) {
+        val s = markyMarkdownStyles()
+        MarkyMarkdownColumn {
+            MarkyMarkdownParagraph(inline("The stop is `Martim Moniz`.", s))
+            MarkyMarkdownParagraph(inline("Share state with `stateIn(scope, WhileSubscribed(5000), initial)` in the ViewModel.", s))
+            MarkyMarkdownHeading(2, inline("Call `debounce`", s), isFirst = false)
+        }
+    }
+}
+
+@Preview(name = "Task list · nested task indents one level", widthDp = 880)
+@Composable
+private fun TaskListNestedPreview() {
+    NodePair("- [ ] Sintra day trip\n  - [x] Book the train\n  - [ ] Pack lunch") {
+        MarkyMarkdownTaskList {
+            MarkyChecklistItem("Sintra day trip", checked = false, onCheckedChange = {})
+            MarkyChecklistItem("Book the train", checked = true, onCheckedChange = {}, modifier = Modifier.padding(start = taskIndent(1)))
+            MarkyChecklistItem("Pack lunch", checked = false, onCheckedChange = {}, modifier = Modifier.padding(start = taskIndent(1)))
         }
     }
 }

@@ -34,6 +34,7 @@ import io.kotelliada.marky.core.designsystem.interaction.collectMarkyInteraction
 import io.kotelliada.marky.core.designsystem.interaction.markyFocusRing
 import io.kotelliada.marky.core.designsystem.preview.ForcedInteraction
 import io.kotelliada.marky.core.designsystem.preview.MarkyPreviewPanels
+import io.kotelliada.marky.core.designsystem.markdown.MarkyMarkdownText
 import io.kotelliada.marky.core.designsystem.theme.MarkyColors
 import io.kotelliada.marky.core.designsystem.theme.MarkyMotion
 import io.kotelliada.marky.core.designsystem.theme.MarkyShapes
@@ -101,7 +102,7 @@ fun MarkyChecklistItem(
                 modifier = Modifier.graphicsLayer { alpha = tickAlpha.value },
             )
         }
-        MarkyText(
+        MarkyMarkdownText(
             text = text,
             style = textStyle,
             color = if (checked) colors.text2 else colors.text,

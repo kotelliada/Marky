@@ -9,6 +9,8 @@
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
     <string name="write_in_markdown">Write in Markdown…</string>
+    <!-- Accessibility label of a Markdown table (marky.js: aria-label="Table"). -->
+    <string name="table">Table</string>
 
     <!-- Formatting toolbar -->
     <string name="formatting">Formatting</string>

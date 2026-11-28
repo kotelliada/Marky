@@ -28,7 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.kotelliada.marky.core.designsystem.components.MarkyText
+import androidx.compose.ui.text.TextStyle
 import io.kotelliada.marky.core.designsystem.theme.MarkyColors
+import io.kotelliada.marky.core.designsystem.theme.MarkyDimens
 import io.kotelliada.marky.core.designsystem.theme.MarkyTheme
 import io.kotelliada.marky.core.designsystem.theme.MarkyTypography
 
@@ -42,9 +44,10 @@ fun MarkyMarkdownColumn(modifier: Modifier = Modifier, content: @Composable Colu
 }
 
 /**
- * Heading level 1–3. The `#` marker stays faintly in view (Plex Mono, marker color), so preview
- * and edit mode read as one document. Headings sit 8 dp further from the block above unless
- * [isFirst], and 2 dp closer to the block below.
+ * Heading level 1–6. The `#` marker stays faintly in view (Plex Mono, marker color), so preview
+ * and edit mode read as one document. Levels 1–3 use title-l, title-m and title-s; level 4 shares
+ * the level 3 style (the marker tells them apart); 5 and 6 use label-m SemiBold, 6 in text-2.
+ * Headings sit 8 dp further from the block above unless [isFirst], and 2 dp closer to the block below.
  */
 @Composable
 fun MarkyMarkdownHeading(
@@ -55,15 +58,11 @@ fun MarkyMarkdownHeading(
 ) {
     val typography = MarkyTheme.typography
     val colors = MarkyTheme.colors
-    val style = when (level) {
-        1 -> typography.titleL
-        2 -> typography.titleM
-        else -> typography.titleS
-    }
-    MarkyText(
+    val style = headingStyle(level, typography)
+    MarkyMarkdownText(
         text = headingWithMarker(level, text, typography, colors),
         style = style,
-        color = colors.text,
+        color = if (level == 6) colors.text2 else colors.text,
         modifier = modifier
             .fillMaxWidth()
             .padding(top = if (isFirst) 0.dp else 8.dp)
@@ -72,9 +71,19 @@ fun MarkyMarkdownHeading(
     )
 }
 
+internal fun headingStyle(level: Int, t: MarkyTypography): TextStyle {
+    require(level in 1..6) { "Markdown heading levels run from 1 to 6, got $level" }
+    return when (level) {
+        1 -> t.titleL
+        2 -> t.titleM
+        3, 4 -> t.titleS
+        else -> t.labelM.copy(fontWeight = FontWeight.SemiBold)
+    }
+}
+
 /** `.mk-md-mark`: 0.6 em Plex Mono 500, raised 0.18 em, 0.55 em gap after it. */
 internal fun headingWithMarker(level: Int, text: AnnotatedString, t: MarkyTypography, c: MarkyColors): AnnotatedString {
-    require(level in 1..3) { "Margin styles heading levels 1 to 3, got $level" }
+    require(level in 1..6) { "Markdown heading levels run from 1 to 6, got $level" }
     return buildAnnotatedString {
         withStyle(
             SpanStyle(
@@ -96,7 +105,7 @@ internal fun headingWithMarker(level: Int, text: AnnotatedString, t: MarkyTypogr
 /** Paragraph: body-l. */
 @Composable
 fun MarkyMarkdownParagraph(text: AnnotatedString, modifier: Modifier = Modifier) {
-    MarkyText(text = text, style = MarkyTheme.typography.bodyL, color = MarkyTheme.colors.text, modifier = modifier.fillMaxWidth())
+    MarkyMarkdownText(text = text, style = MarkyTheme.typography.bodyL, color = MarkyTheme.colors.text, modifier = modifier.fillMaxWidth())
 }
 
 /** Items of one list, 4 dp apart. Nested items go in the same column with a higher depth. */
@@ -145,7 +154,7 @@ private fun ListItem(
             // The numbered marker is "1. " in 12 sp Plex Mono; its trailing space (0.6 em) becomes end padding.
             modifier = Modifier.width(markerWidth.dp).alignByBaseline().padding(start = if (alignEnd) 0.dp else 1.dp, end = if (alignEnd) 7.2.dp else 0.dp),
         )
-        MarkyText(text = text, style = body, color = MarkyTheme.colors.text, modifier = Modifier.weight(1f).alignByBaseline())
+        MarkyMarkdownText(text = text, style = body, color = MarkyTheme.colors.text, modifier = Modifier.weight(1f).alignByBaseline())
     }
 }
 
@@ -155,13 +164,43 @@ fun MarkyMarkdownQuote(text: AnnotatedString, modifier: Modifier = Modifier) {
     val colors = MarkyTheme.colors
     Row(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(colors.accent))
-        MarkyText(
+        MarkyMarkdownText(
             text = text,
             style = MarkyTheme.typography.bodyL,
             color = colors.text2,
             modifier = Modifier.weight(1f).padding(start = 14.dp, top = 2.dp, bottom = 2.dp),
         )
     }
+}
+
+/**
+ * The items of one task list (`.mk-md-tasks`): [MarkyChecklistItem]s with no gap, since each
+ * item already has 3 dp above and below. Indent a nested task by its depth with [taskIndent].
+ */
+@Composable
+fun MarkyMarkdownTaskList(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = modifier.fillMaxWidth(), content = content)
+}
+
+/** How far a task at [depth] is indented: one bullet level (18 dp) per level. */
+fun taskIndent(depth: Int): androidx.compose.ui.unit.Dp = (depth.coerceAtLeast(0) * 18).dp
+
+/** Horizontal rule (`.mk-md-rule`): a 1 dp border-color hairline with 4 dp extra space above and below. */
+@Composable
+fun MarkyMarkdownRule(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .height(MarkyDimens.hairline)
+            .background(MarkyTheme.colors.border),
+    )
+}
+
+/** Raw HTML block (`.mk-md-html`): shown exactly as written in code type, text-3, never interpreted. */
+@Composable
+fun MarkyMarkdownHtmlBlock(source: String, modifier: Modifier = Modifier) {
+    MarkyText(text = source, style = MarkyTheme.typography.code, color = MarkyTheme.colors.text3, modifier = modifier.fillMaxWidth())
 }
 
 /** Reports [amount] less height so the next block sits that much closer (CSS negative margin). */
