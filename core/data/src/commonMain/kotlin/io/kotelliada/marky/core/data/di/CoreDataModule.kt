@@ -1,7 +1,9 @@
 package io.kotelliada.marky.core.data.di
 
 import io.kotelliada.marky.core.data.file.MarkdownNoteFileCodec
+import androidx.room.RoomDatabase
 import io.kotelliada.marky.core.data.note.RoomNoteRepository
+import io.kotelliada.marky.core.data.sample.SeedSampleNotes
 import io.kotelliada.marky.core.database.MarkyDatabase
 import io.kotelliada.marky.core.database.createMarkyDatabase
 import io.kotelliada.marky.core.domain.file.NoteFileCodec
@@ -18,7 +20,7 @@ internal expect val coreDataPlatformModule: Module
 val coreDataModule = module {
     includes(coreDataPlatformModule)
 
-    single { createMarkyDatabase(get()) }
+    single { createMarkyDatabase(get<RoomDatabase.Builder<MarkyDatabase>>().addCallback(SeedSampleNotes(get()))) }
     single { get<MarkyDatabase>().noteDao() }
     single<Clock> { Clock.System }
     singleOf(::RoomNoteRepository) { bind<NoteRepository>() }
