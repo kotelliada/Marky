@@ -24,10 +24,20 @@ kotlin {
 
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)
+            implementation(libs.koin.compose.viewmodel)
+
+            implementation(libs.jetbrains.navigation.compose)
+            implementation(libs.jetbrains.lifecycle.viewmodel.compose)
+            implementation(libs.jetbrains.material3.adaptive)
         }
         androidMain.dependencies {
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.android)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.kotelliada.marky.resources"
+    publicResClass = false
 }

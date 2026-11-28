@@ -1,6 +1,7 @@
 package io.kotelliada.marky.feature.note.presentation.note
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
@@ -185,11 +186,17 @@ fun NoteScreen(
     val scroll = rememberScrollState()
     val titleFocus = remember { FocusRequester() }
     val editorFocus = remember { FocusRequester() }
+    val paneFocus = remember { FocusRequester() }
     var isEditorFocused by remember { mutableStateOf(false) }
 
-    // A new note starts with the title focused, so writing starts at once.
+    // A new note starts with the title focused, so writing starts at once. In the desktop pane
+    // an opened note takes keyboard focus, so its shortcuts (Ctrl E, Ctrl Shift P, …) work at once.
     LaunchedEffect(state.isLoaded) {
-        if (state.isLoaded && state.isNew) titleFocus.requestFocus()
+        when {
+            !state.isLoaded -> Unit
+            state.isNew -> titleFocus.requestFocus()
+            !phone -> paneFocus.requestFocus()
+        }
     }
 
     Column(
@@ -199,7 +206,8 @@ fun NoteScreen(
             .then(if (phone) Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)) else Modifier)
             .onPreviewKeyEvent { event ->
                 handleShortcut(event, state, isTextFocused = isEditorFocused || state.isTitleFocused, untitled, onAction)
-            },
+            }
+            .then(if (phone) Modifier else Modifier.focusRequester(paneFocus).focusable()),
     ) {
         NoteBar(state = state, layout = layout, onAction = onAction, onBackClick = onBackClick, showDivider = !phone || scroll.value > 0)
         if (!phone && state.mode == NoteMode.Edit) Toolbar(state, MarkyToolbarPlacement.Top, onAction)
