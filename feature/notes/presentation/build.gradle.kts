@@ -9,3 +9,8 @@ kotlin {
         }
     }
 }
+
+compose.resources {
+    packageOfResClass = "io.kotelliada.marky.feature.notes.presentation.resources"
+    publicResClass = false
+}

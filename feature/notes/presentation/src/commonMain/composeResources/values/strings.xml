@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notes list and desktop sidebar (design-system.html "Writing for Marky", marky.js). -->
+    <string name="notes">Notes</string>
+    <string name="new_note">New note</string>
+    <string name="import_md_file">Import .md file</string>
+    <string name="section_pinned">Pinned</string>
+    <string name="section_recent">Recent</string>
+
+    <!-- Empty states -->
+    <string name="no_notes_title">No notes yet</string>
+    <string name="no_notes_body_phone">Tap New note to write your first one, or import a .md file from another editor.</string>
+    <string name="no_notes_body_desktop">Write your first note in Markdown, or import a .md file from another editor.</string>
+    <string name="no_notes_body_sidebar">New and imported notes appear here.</string>
+    <string name="no_note_open_title">No note open</string>
+    <string name="no_note_open_body">Choose a note from the list, or start a new one.</string>
+</resources>
