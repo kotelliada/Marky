@@ -63,3 +63,7 @@ Please start working on the file picker according to the specification.
 Let's next proceed with building the note screens, specifically the list screen as well as the detail screen with the Markdown preview mode. Before that, we probably need to
   implement Markdown parsing with the Jetbrains Markdown library, so then we can assemble our screen by using the existing ready-made design system components we have already
   built. The formatting toolbar and the functionality for that are part of this batch.
+
+# Searching, import & export
+
+Let's finish off this application by implementing the import and export feature as well as the search feature.
