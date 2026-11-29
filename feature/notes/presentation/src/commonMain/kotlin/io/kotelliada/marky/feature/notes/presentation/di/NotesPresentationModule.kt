@@ -7,5 +7,5 @@ import org.koin.dsl.module
 
 val notesPresentationModule = module {
     // Lambda form: the time zone is read from the system, not from the graph.
-    viewModel { NotesListViewModel(noteRepository = get(), clock = get(), timeZone = TimeZone.currentSystemDefault()) }
+    viewModel { NotesListViewModel(noteRepository = get(), noteFileCodec = get(), clock = get(), timeZone = TimeZone.currentSystemDefault()) }
 }

@@ -7,8 +7,11 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import io.kotelliada.marky.core.designsystem.theme.MarkyMotion
+import io.kotelliada.marky.core.domain.file.NoteImportError
 import io.kotelliada.marky.core.domain.note.Note
 import io.kotelliada.marky.core.domain.util.DataError
+import io.kotelliada.marky.core.filepicker.OpenFileResult
 import io.kotelliada.marky.core.presentation.time.TimeSince
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -39,16 +42,26 @@ class NotesListViewModelTest {
     // - time labels move on with the minute tick while the list is shown
     // - New note: success opens the note, a failure doesn't, a double tap creates one note
     // - selection fallback: kept, moved to the first note, cleared, left alone while loading
+    // - import: the picker opens, a picked file becomes a note with the decoded title and body
+    //   (emoji and accents in the name kept) and the user stays on the list; duplicate titles
+    //   are two notes; cancel is silent
+    // - import failures: each reason names the picked file; a full device has no retry, a failed
+    //   save retries the same note exactly once; a second result while saving creates one note
+    // - import highlight: on the imported row, gone after the design's fade (not before), and
+    //   cleared by New note
+    // - lazy index of a row: with labels, without labels, pinned only, missing note
 
     private val start = Instant.parse("2026-11-23T12:00:00Z")
     private lateinit var repository: FakeNoteRepository
     private lateinit var clock: FakeClock
+    private lateinit var codec: FakeNoteFileCodec
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         repository = FakeNoteRepository()
         clock = FakeClock(start)
+        codec = FakeNoteFileCodec()
     }
 
     @AfterTest
@@ -56,7 +69,7 @@ class NotesListViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = NotesListViewModel(repository, clock, TimeZone.UTC)
+    private fun viewModel() = NotesListViewModel(repository, codec, clock, TimeZone.UTC)
 
     private fun note(id: Long, title: String = "Note $id", pinned: Boolean = false, edited: Duration = 1.hours, text: String = "text") = Note(
         id = id,
@@ -174,14 +187,169 @@ class NotesListViewModelTest {
         assertThat(repository.createCalls).isEqualTo(1)
     }
 
+    // ---------- Import ----------
+
+    private fun picked(name: String, text: String = "## Agenda") = NotesListAction.OnImportResult(OpenFileResult.Picked(name, text.encodeToByteArray()))
+
+    private fun importFailed(name: String, reason: ImportFailure) = NotesListEvent.ShowMessage(NotesListMessage.ImportFailed(name, reason))
+
     @Test
-    fun `import does nothing yet`() = runTest {
+    fun `import opens the file picker and creates nothing yet`() = runTest {
         val viewModel = viewModel()
         viewModel.events.test {
             viewModel.onAction(NotesListAction.OnImportClick)
+            assertThat(awaitItem()).isEqualTo(NotesListEvent.LaunchImportPicker)
+        }
+        assertThat(repository.createCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun `a picked file becomes a note with its decoded title and body and the list stays open`() = runTest {
+        val viewModel = viewModel()
+        viewModel.events.test {
+            viewModel.onAction(picked("Idées 💡👨‍👩‍👧.md", "- [ ] Café ☕"))
+            expectNoEvents()
+        }
+        assertThat(repository.created).containsExactly("Idées 💡👨‍👩‍👧" to "- [ ] Café ☕")
+    }
+
+    @Test
+    fun `importing the same file twice makes two notes with the same title`() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(picked("Ideas.md", "a"))
+        viewModel.onAction(picked("Ideas.md", "a"))
+        assertThat(repository.created).containsExactly("Ideas" to "a", "Ideas" to "a")
+    }
+
+    @Test
+    fun `cancelling the picker says nothing`() = runTest {
+        val viewModel = viewModel()
+        viewModel.events.test {
+            viewModel.onAction(NotesListAction.OnImportResult(OpenFileResult.Cancelled))
             expectNoEvents()
         }
         assertThat(repository.createCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun `a file the picker could not read is reported as unreadable by name`() = runTest {
+        val viewModel = viewModel()
+        viewModel.events.test {
+            viewModel.onAction(NotesListAction.OnImportResult(OpenFileResult.Unreadable("notes.md")))
+            assertThat(awaitItem()).isEqualTo(importFailed("notes.md", ImportFailure.UNREADABLE))
+        }
+        assertThat(repository.createCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun `files the codec rejects are reported with their own reason and create nothing`() = runTest {
+        val viewModel = viewModel()
+        viewModel.events.test {
+            listOf(
+                NoteImportError.NOT_MARKDOWN to ImportFailure.NOT_MARKDOWN,
+                NoteImportError.UNREADABLE to ImportFailure.UNREADABLE,
+            ).forEach { (error, reason) ->
+                codec.decodeError = error
+                viewModel.onAction(picked("scan.pdf"))
+                assertThat(awaitItem(), name = "$error").isEqualTo(importFailed("scan.pdf", reason))
+            }
+        }
+        assertThat(repository.createCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun `a full device is reported and try again has nothing to retry`() = runTest {
+        repository.createError = DataError.Local.DISK_FULL
+        val viewModel = viewModel()
+        viewModel.events.test {
+            viewModel.onAction(picked("notes.md"))
+            assertThat(awaitItem()).isEqualTo(importFailed("notes.md", ImportFailure.DEVICE_FULL))
+            viewModel.onAction(NotesListAction.OnRetryImport)
+            expectNoEvents()
+        }
+        assertThat(repository.createCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `a note that could not be saved is created again by try again - once`() = runTest {
+        repository.createError = DataError.Local.UNKNOWN
+        val viewModel = viewModel()
+        viewModel.events.test {
+            viewModel.onAction(picked("notes.md", "body"))
+            assertThat(awaitItem()).isEqualTo(importFailed("notes.md", ImportFailure.STORAGE_FAILED))
+            repository.createError = null
+            viewModel.onAction(NotesListAction.OnRetryImport)
+            viewModel.onAction(NotesListAction.OnRetryImport)
+            expectNoEvents()
+        }
+        assertThat(repository.created).containsExactly("notes" to "body")
+    }
+
+    @Test
+    fun `a second picked file while the first is saving is dropped`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        repository.createGate = gate
+        val viewModel = viewModel()
+        viewModel.onAction(picked("a.md"))
+        viewModel.onAction(picked("b.md"))
+        gate.complete(Unit)
+        assertThat(repository.created.map { it.first }).containsExactly("a")
+    }
+
+    @Test
+    fun `the imported row highlights until the fade has run - then the list forgets it`() = runTest {
+        // The fake hands out id 100; the note is already in the list when the highlight starts.
+        repository.notes.value = listOf(note(100, edited = Duration.ZERO), note(1))
+        val viewModel = viewModel()
+        viewModel.state.test {
+            assertThat(awaitItem().justImportedId).isNull()
+            viewModel.onAction(picked("Meeting notes.md"))
+            val highlighted = awaitItem()
+            assertThat(highlighted.justImportedId).isEqualTo(100L)
+            assertThat(highlighted.recent.map { it.isJustImported }).containsExactly(true, false)
+            advanceTimeBy(MarkyMotion.ROW_HIGHLIGHT_MS.toLong() - 1)
+            expectNoEvents()
+            advanceTimeBy(2)
+            val faded = awaitItem()
+            assertThat(faded.justImportedId).isNull()
+            assertThat(faded.recent.none { it.isJustImported }).isTrue()
+        }
+    }
+
+    @Test
+    fun `new note clears the import highlight`() = runTest {
+        val viewModel = viewModel()
+        viewModel.state.test {
+            awaitItem()
+            viewModel.onAction(picked("a.md"))
+            assertThat(awaitItem().justImportedId).isEqualTo(100L)
+            viewModel.onAction(NotesListAction.OnNewNoteClick)
+            assertThat(awaitItem().justImportedId).isNull()
+        }
+    }
+
+    // ---------- Lazy index of a row ----------
+
+    @Test
+    fun `with labels the index counts the Pinned and Recent labels`() {
+        val state = NotesListState(isLoading = false, pinned = listOf(row(1, true), row(2, true)), recent = listOf(row(3), row(4)))
+        assertThat(state.lazyIndexOf(1)).isEqualTo(1)
+        assertThat(state.lazyIndexOf(2)).isEqualTo(2)
+        assertThat(state.lazyIndexOf(3)).isEqualTo(4)
+        assertThat(state.lazyIndexOf(4)).isEqualTo(5)
+    }
+
+    @Test
+    fun `without pinned notes there are no labels to count`() {
+        val state = NotesListState(isLoading = false, recent = listOf(row(3), row(4)))
+        assertThat(state.lazyIndexOf(3)).isEqualTo(0)
+        assertThat(state.lazyIndexOf(4)).isEqualTo(1)
+    }
+
+    @Test
+    fun `a note that is not in the list has no index - also with only pinned notes`() {
+        assertThat(NotesListState(isLoading = false, pinned = listOf(row(1, true))).lazyIndexOf(9)).isNull()
+        assertThat(NotesListState(isLoading = false).lazyIndexOf(1)).isNull()
     }
 
     // ---------- Sidebar selection ----------

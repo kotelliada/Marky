@@ -87,7 +87,7 @@ private fun PhoneLayout() {
             onNoteClick = { navController.navigate(NoteRoute(it)) { launchSingleTop = true } },
             onNoteCreated = { navController.navigate(NoteRoute(it, isNew = true)) { launchSingleTop = true } },
             onSearchClick = {},
-            snackbarHost = { MarkySnackbarHost(snackbars) },
+            snackbars = snackbars,
         )
         noteGraph(
             layout = NoteLayout.Phone,
@@ -141,12 +141,13 @@ private fun SidebarLayout() {
             .fillMaxSize()
             .background(MarkyTheme.colors.bg)
             .onPreviewKeyEvent { event ->
-                if (event.matches(NewNoteShortcut)) {
-                    notesViewModel.onAction(NotesListAction.OnNewNoteClick)
-                    true
-                } else {
-                    false
-                }
+                val action = when {
+                    event.matches(NewNoteShortcut) -> NotesListAction.OnNewNoteClick
+                    event.matches(ImportShortcut) -> NotesListAction.OnImportClick
+                    else -> null
+                } ?: return@onPreviewKeyEvent false
+                notesViewModel.onAction(action)
+                true
             }
             // Keeps window-wide shortcuts working while nothing else has focus.
             .focusRequester(rootFocus)
@@ -159,6 +160,7 @@ private fun SidebarLayout() {
             onSearchClick = {},
             selectedNoteId = selectedId,
             onSelectedNoteChange = { select(it, false) },
+            snackbars = snackbars,
             viewModel = notesViewModel,
         )
         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -190,3 +192,4 @@ private fun SidebarLayout() {
 }
 
 private val NewNoteShortcut = MarkyShortcut.ctrl('n')
+private val ImportShortcut = MarkyShortcut.ctrl('o')

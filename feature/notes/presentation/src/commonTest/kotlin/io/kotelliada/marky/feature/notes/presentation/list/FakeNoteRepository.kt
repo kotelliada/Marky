@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-/** In-memory notes. [createError] makes createNote fail; [createGate] holds it until completed. */
+/**
+ * In-memory notes. [createError] makes createNote fail; [createGate] holds it until completed.
+ * [created] records the title and body of every note created, in order.
+ */
 class FakeNoteRepository : NoteRepository {
 
     val notes = MutableStateFlow<List<Note>>(emptyList())
@@ -20,6 +23,7 @@ class FakeNoteRepository : NoteRepository {
     var createGate: CompletableDeferred<Unit>? = null
     var createCalls = 0
         private set
+    val created = mutableListOf<Pair<String, String>>()
     private var nextId = 100L
 
     override fun observeNotes(): Flow<List<Note>> = notes
@@ -30,6 +34,7 @@ class FakeNoteRepository : NoteRepository {
         createCalls++
         createGate?.await()
         createError?.let { return Result.Error(it) }
+        created += title to body
         return Result.Success(nextId++)
     }
 

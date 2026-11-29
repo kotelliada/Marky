@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -41,14 +43,24 @@ import io.kotelliada.marky.core.designsystem.components.MarkySectionLabel
 import io.kotelliada.marky.core.designsystem.components.MarkySectionLabelDefaults
 import io.kotelliada.marky.core.designsystem.components.MarkyShortcut
 import io.kotelliada.marky.core.designsystem.components.MarkySidebar
+import io.kotelliada.marky.core.designsystem.components.MarkySnackbarHost
+import io.kotelliada.marky.core.designsystem.components.MarkySnackbarHostState
+import io.kotelliada.marky.core.designsystem.components.MarkySnackbarResult
 import io.kotelliada.marky.core.designsystem.components.MarkySidebarTitle
 import io.kotelliada.marky.core.designsystem.icons.MarkyIcons
 import io.kotelliada.marky.core.designsystem.theme.MarkyTheme
+import io.kotelliada.marky.core.filepicker.rememberFileOpenLauncher
+import io.kotelliada.marky.core.presentation.file.MarkdownFileType
 import io.kotelliada.marky.core.presentation.time.TimeSince
 import io.kotelliada.marky.core.presentation.time.compactText
 import io.kotelliada.marky.core.presentation.util.ObserveAsEvents
 import io.kotelliada.marky.feature.notes.presentation.resources.Res
+import io.kotelliada.marky.feature.notes.presentation.resources.choose_file
+import io.kotelliada.marky.feature.notes.presentation.resources.import_device_full
+import io.kotelliada.marky.feature.notes.presentation.resources.import_failed
 import io.kotelliada.marky.feature.notes.presentation.resources.import_md_file
+import io.kotelliada.marky.feature.notes.presentation.resources.import_not_markdown
+import io.kotelliada.marky.feature.notes.presentation.resources.import_unreadable
 import io.kotelliada.marky.feature.notes.presentation.resources.new_note
 import io.kotelliada.marky.feature.notes.presentation.resources.no_notes_body_phone
 import io.kotelliada.marky.feature.notes.presentation.resources.no_notes_body_sidebar
@@ -56,7 +68,10 @@ import io.kotelliada.marky.feature.notes.presentation.resources.no_notes_title
 import io.kotelliada.marky.feature.notes.presentation.resources.notes
 import io.kotelliada.marky.feature.notes.presentation.resources.section_pinned
 import io.kotelliada.marky.feature.notes.presentation.resources.section_recent
+import io.kotelliada.marky.feature.notes.presentation.resources.try_again
+import kotlinx.coroutines.launch
 import kotlinx.datetime.Month
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -66,7 +81,10 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param selectedNoteId sidebar only: the note open in the pane. While it is null or no longer
  *   exists, [onSelectedNoteChange] is called with the first note (or null when there are none).
  * @param onNoteCreated a new note was created; open it for writing.
- * @param snackbarHost phone only: shown 12 dp above the bottom bar.
+ * @param snackbars where import failures show. The phone list draws them 12 dp above the
+ *   bottom bar; on desktop the app draws them at the bottom left of the note pane.
+ * @param sidebarContent sidebar only: shown in the sidebar in place of the header and list
+ *   (search). The list keeps importing and keeping a note selected meanwhile.
  */
 @Composable
 fun NotesListRoot(
@@ -74,17 +92,48 @@ fun NotesListRoot(
     onNoteClick: (Long) -> Unit,
     onNoteCreated: (Long) -> Unit,
     onSearchClick: () -> Unit,
+    snackbars: MarkySnackbarHostState,
     modifier: Modifier = Modifier,
     selectedNoteId: Long? = null,
     onSelectedNoteChange: (Long?) -> Unit = {},
-    snackbarHost: @Composable () -> Unit = {},
+    sidebarContent: (@Composable ColumnScope.() -> Unit)? = null,
     viewModel: NotesListViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val importLauncher = rememberFileOpenLauncher(
+        type = MarkdownFileType,
+        dialogTitle = stringResource(Res.string.import_md_file),
+        onResult = { viewModel.onAction(NotesListAction.OnImportResult(it)) },
+    )
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is NotesListEvent.NoteCreated -> onNoteCreated(event.noteId)
+            NotesListEvent.LaunchImportPicker -> importLauncher.launch()
+            is NotesListEvent.ShowMessage -> scope.launch {
+                when (val message = event.message) {
+                    is NotesListMessage.ImportFailed -> {
+                        val action = when (message.reason) {
+                            ImportFailure.NOT_MARKDOWN, ImportFailure.UNREADABLE -> Res.string.choose_file
+                            ImportFailure.STORAGE_FAILED -> Res.string.try_again
+                            ImportFailure.DEVICE_FULL -> null
+                        }
+                        val result = snackbars.showSnackbar(
+                            message = getString(message.reason.text(), message.fileName),
+                            actionLabel = action?.let { getString(it) },
+                            isError = true,
+                        )
+                        if (result == MarkySnackbarResult.ActionPerformed) {
+                            if (message.reason == ImportFailure.STORAGE_FAILED) {
+                                viewModel.onAction(NotesListAction.OnRetryImport)
+                            } else {
+                                importLauncher.launch()
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -103,8 +152,16 @@ fun NotesListRoot(
         onSearchClick = onSearchClick,
         modifier = modifier,
         selectedNoteId = selectedNoteId,
-        snackbarHost = snackbarHost,
+        snackbarHost = { MarkySnackbarHost(snackbars) },
+        sidebarContent = sidebarContent,
     )
+}
+
+private fun ImportFailure.text() = when (this) {
+    ImportFailure.NOT_MARKDOWN -> Res.string.import_not_markdown
+    ImportFailure.UNREADABLE -> Res.string.import_unreadable
+    ImportFailure.STORAGE_FAILED -> Res.string.import_failed
+    ImportFailure.DEVICE_FULL -> Res.string.import_device_full
 }
 
 @Composable
@@ -117,10 +174,20 @@ fun NotesListScreen(
     modifier: Modifier = Modifier,
     selectedNoteId: Long? = null,
     snackbarHost: @Composable () -> Unit = {},
+    sidebarContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     when (layout) {
         NotesListLayout.Phone -> PhoneList(state, onAction, onNoteClick, onSearchClick, snackbarHost, modifier)
-        NotesListLayout.Sidebar -> SidebarList(state, onAction, onNoteClick, onSearchClick, selectedNoteId, modifier)
+        NotesListLayout.Sidebar -> SidebarList(state, onAction, onNoteClick, onSearchClick, selectedNoteId, sidebarContent, modifier)
+    }
+}
+
+/** A just-imported note may sit below the fold; bring its row into view while it highlights. */
+@Composable
+private fun ScrollToImported(state: NotesListState, listState: LazyListState) {
+    LaunchedEffect(state.justImportedId) {
+        val index = state.justImportedId?.let(state::lazyIndexOf) ?: return@LaunchedEffect
+        listState.animateScrollToItem(index)
     }
 }
 
@@ -136,6 +203,7 @@ private fun PhoneList(
     val listState = rememberLazyListState()
     // The hairline under the app bar appears only once rows scroll beneath it.
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
+    ScrollToImported(state, listState)
     Column(modifier.fillMaxSize().background(MarkyTheme.colors.bg)) {
         MarkyAppBar(showDivider = scrolled) {
             MarkyAppBarTitle(stringResource(Res.string.notes))
@@ -187,9 +255,16 @@ private fun SidebarList(
     onNoteClick: (Long) -> Unit,
     onSearchClick: () -> Unit,
     selectedNoteId: Long?,
+    sidebarContent: (@Composable ColumnScope.() -> Unit)?,
     modifier: Modifier,
 ) {
+    val listState = rememberLazyListState()
+    ScrollToImported(state, listState)
     MarkySidebar(modifier) {
+        if (sidebarContent != null) {
+            sidebarContent()
+            return@MarkySidebar
+        }
         MarkyAppBar(contentPadding = MarkyAppBarDefaults.SidebarHeaderPadding, windowInsets = WindowInsets(0)) {
             MarkySidebarTitle(stringResource(Res.string.notes))
             ImportButton(onAction)
@@ -215,6 +290,7 @@ private fun SidebarList(
                     MarkySearchEntry(onClick = onSearchClick, shortcut = MarkyShortcut.ctrl('f'))
                 }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = MarkyLayoutDefaults.SidebarListPadding,
                     verticalArrangement = MarkyLayoutDefaults.SidebarRowSpacing,
@@ -270,6 +346,7 @@ private fun NoteRow(row: NoteRowUi, layout: MarkyNoteRowLayout, isSelected: Bool
         isPinned = row.isPinned,
         layout = layout,
         isSelected = isSelected,
+        isJustImported = row.isJustImported,
     )
 }
 
@@ -286,6 +363,12 @@ private val sampleRows = listOf(
 private val withPinned = NotesListState(isLoading = false, pinned = sampleRows.filter { it.isPinned }, recent = sampleRows.filterNot { it.isPinned })
 private val nothingPinned = NotesListState(isLoading = false, recent = sampleRows.map { it.copy(isPinned = false) })
 private val empty = NotesListState(isLoading = false)
+private val imported = NotesListState(
+    isLoading = false,
+    pinned = withPinned.pinned,
+    recent = listOf(NoteRowUi(6, "Meeting notes", "Agenda Roadmap for December Hiring update Send the summary to the team", TimeSince.JustNow, isPinned = false, isJustImported = true)) + withPinned.recent,
+    justImportedId = 6,
+)
 
 @Composable
 private fun PhonePreview(state: NotesListState, darkTheme: Boolean = false) {
@@ -325,6 +408,14 @@ private fun PhoneEmptyPreview() = PhonePreview(empty)
 @Composable
 private fun PhoneEmptyDarkPreview() = PhonePreview(empty, darkTheme = true)
 
+@Preview(name = "Phone · just imported", widthDp = 360)
+@Composable
+private fun PhoneImportedPreview() = PhonePreview(imported)
+
+@Preview(name = "Phone · just imported, dark", widthDp = 360)
+@Composable
+private fun PhoneImportedDarkPreview() = PhonePreview(imported, darkTheme = true)
+
 @Preview(name = "Phone · loading (nothing yet)", widthDp = 360)
 @Composable
 private fun PhoneLoadingPreview() = PhonePreview(NotesListState())
@@ -340,6 +431,14 @@ private fun SidebarDarkPreview() = SidebarPreview(withPinned, darkTheme = true)
 @Preview(name = "Sidebar · nothing pinned", widthDp = 320)
 @Composable
 private fun SidebarNothingPinnedPreview() = SidebarPreview(nothingPinned, selected = 3)
+
+@Preview(name = "Sidebar · just imported", widthDp = 320)
+@Composable
+private fun SidebarImportedPreview() = SidebarPreview(imported)
+
+@Preview(name = "Sidebar · just imported, dark", widthDp = 320)
+@Composable
+private fun SidebarImportedDarkPreview() = SidebarPreview(imported, darkTheme = true)
 
 @Preview(name = "Sidebar · no notes", widthDp = 320)
 @Composable

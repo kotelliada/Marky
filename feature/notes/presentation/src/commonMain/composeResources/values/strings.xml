@@ -7,6 +7,14 @@
     <string name="section_pinned">Pinned</string>
     <string name="section_recent">Recent</string>
 
+    <!-- Import failures (design-system.html "Writing for Marky"); %1$s is the picked file's name. -->
+    <string name="import_not_markdown">Couldn’t import “%1$s”. Choose a Markdown (.md) file.</string>
+    <string name="import_unreadable">Couldn’t import “%1$s”. The file can’t be read as text.</string>
+    <string name="import_failed">Couldn’t import “%1$s”. Try again.</string>
+    <string name="import_device_full">Couldn’t import “%1$s”. This device is out of space. Free some space, then try again.</string>
+    <string name="choose_file">Choose file</string>
+    <string name="try_again">Try again</string>
+
     <!-- Empty states -->
     <string name="no_notes_title">No notes yet</string>
     <string name="no_notes_body_phone">Tap New note to write your first one, or import a .md file from another editor.</string>

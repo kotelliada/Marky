@@ -1,8 +1,8 @@
 package io.kotelliada.marky.feature.notes.presentation.navigation
 
-import androidx.compose.runtime.Composable
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import io.kotelliada.marky.core.designsystem.components.MarkySnackbarHostState
 import io.kotelliada.marky.feature.notes.presentation.list.NotesListLayout
 import io.kotelliada.marky.feature.notes.presentation.list.NotesListRoot
 import kotlinx.serialization.Serializable
@@ -14,13 +14,13 @@ data object NotesListRoute
 /**
  * The phone notes list. Opening and creating notes leave this feature through the callbacks.
  *
- * @param snackbarHost shown 12 dp above the bottom bar (for example "Note deleted").
+ * @param snackbars shown 12 dp above the bottom bar ("Note deleted", import failures).
  */
 fun NavGraphBuilder.notesGraph(
     onNoteClick: (Long) -> Unit,
     onNoteCreated: (Long) -> Unit,
     onSearchClick: () -> Unit,
-    snackbarHost: @Composable () -> Unit,
+    snackbars: MarkySnackbarHostState,
 ) {
     composable<NotesListRoute> {
         NotesListRoot(
@@ -28,7 +28,7 @@ fun NavGraphBuilder.notesGraph(
             onNoteClick = onNoteClick,
             onNoteCreated = onNoteCreated,
             onSearchClick = onSearchClick,
-            snackbarHost = snackbarHost,
+            snackbars = snackbars,
         )
     }
 }
