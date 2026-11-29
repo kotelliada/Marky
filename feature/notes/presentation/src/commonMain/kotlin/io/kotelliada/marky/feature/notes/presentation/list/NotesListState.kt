@@ -40,6 +40,9 @@ data class NotesListState(
         return if (labelled) pinned.size + 2 + recentIndex else recentIndex
     }
 
+    /** True when note [id] is in the list, pinned or not. */
+    fun contains(id: Long): Boolean = pinned.any { it.id == id } || recent.any { it.id == id }
+
     /**
      * The note the sidebar should have selected given [selectedNoteId]: that note while it exists,
      * otherwise the first note in list order, or null when there are no notes.

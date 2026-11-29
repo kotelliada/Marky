@@ -41,6 +41,8 @@ class NotesListViewModelTest {
     //   through (the row shows Untitled / No text yet), time labels from the injected clock
     // - time labels move on with the minute tick while the list is shown
     // - New note: success opens the note, a failure doesn't, a double tap creates one note
+    // - New note opens only once the list shows it (the sidebar would otherwise fall back to the
+    //   first note), and a tap while waiting for the list creates no second note
     // - selection fallback: kept, moved to the first note, cleared, left alone while loading
     // - import: the picker opens, a picked file becomes a note with the decoded title and body
     //   (emoji and accents in the name kept) and the user stays on the list; duplicate titles
@@ -152,6 +154,7 @@ class NotesListViewModelTest {
 
     @Test
     fun `new note opens the created note`() = runTest {
+        repository.listCreatedNotes = true
         val viewModel = viewModel()
         viewModel.events.test {
             viewModel.onAction(NotesListAction.OnNewNoteClick)
@@ -161,6 +164,7 @@ class NotesListViewModelTest {
 
     @Test
     fun `a note that could not be created opens nothing and new note works again`() = runTest {
+        repository.listCreatedNotes = true
         repository.createError = DataError.Local.DISK_FULL
         val viewModel = viewModel()
         viewModel.events.test {
@@ -174,6 +178,7 @@ class NotesListViewModelTest {
 
     @Test
     fun `tapping new note again while the first is being created creates one note`() = runTest {
+        repository.listCreatedNotes = true
         val gate = CompletableDeferred<Unit>()
         repository.createGate = gate
         val viewModel = viewModel()
@@ -181,6 +186,34 @@ class NotesListViewModelTest {
             viewModel.onAction(NotesListAction.OnNewNoteClick)
             viewModel.onAction(NotesListAction.OnNewNoteClick)
             gate.complete(Unit)
+            assertThat(awaitItem()).isEqualTo(NotesListEvent.NoteCreated(100L))
+            expectNoEvents()
+        }
+        assertThat(repository.createCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `new note opens only once the list shows the created note`() = runTest {
+        repository.notes.value = listOf(note(1))
+        val viewModel = viewModel()
+        viewModel.events.test {
+            viewModel.onAction(NotesListAction.OnNewNoteClick)
+            expectNoEvents()
+            // A list change without the new note isn't enough.
+            repository.notes.value = listOf(note(1, title = "Renamed"))
+            expectNoEvents()
+            repository.notes.value = listOf(note(100, edited = Duration.ZERO), note(1))
+            assertThat(awaitItem()).isEqualTo(NotesListEvent.NoteCreated(100L))
+        }
+    }
+
+    @Test
+    fun `tapping new note while waiting for the list to show the first creates one note`() = runTest {
+        val viewModel = viewModel()
+        viewModel.events.test {
+            viewModel.onAction(NotesListAction.OnNewNoteClick)
+            viewModel.onAction(NotesListAction.OnNewNoteClick)
+            repository.notes.value = listOf(note(100, edited = Duration.ZERO))
             assertThat(awaitItem()).isEqualTo(NotesListEvent.NoteCreated(100L))
             expectNoEvents()
         }
@@ -326,6 +359,8 @@ class NotesListViewModelTest {
             viewModel.onAction(NotesListAction.OnNewNoteClick)
             assertThat(awaitItem().justImportedId).isNull()
         }
+        // The new note waits for the list to show it; let it, so the list's minute tick stops.
+        repository.notes.value = listOf(note(101))
     }
 
     // ---------- Lazy index of a row ----------

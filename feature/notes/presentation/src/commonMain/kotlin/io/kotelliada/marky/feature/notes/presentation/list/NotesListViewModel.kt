@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -78,14 +79,20 @@ class NotesListViewModel(
         }
     }
 
-    /** A double tap creates one note, not two. */
+    /**
+     * A double tap creates one note, not two. The note opens only once the list shows it: the
+     * desktop sidebar moves a selection it can't find in the list to the first note.
+     */
     private fun createNote() {
         if (isCreatingNote) return
         isCreatingNote = true
         clearHighlight()
         viewModelScope.launch {
             try {
-                noteRepository.createNote().onSuccess { id -> _events.send(NotesListEvent.NoteCreated(id)) }
+                noteRepository.createNote().onSuccess { id ->
+                    state.first { it.contains(id) }
+                    _events.send(NotesListEvent.NoteCreated(id))
+                }
             } finally {
                 isCreatingNote = false
             }
