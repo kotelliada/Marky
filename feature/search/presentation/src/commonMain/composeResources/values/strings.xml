@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Search screen and desktop sidebar search (design-system.html, marky.js). -->
+    <string name="back_to_notes">Back to notes</string>
+    <string name="close_search">Close search</string>
+    <plurals name="search_results">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+
+    <!-- Empty states -->
+    <string name="search_start_title">Search your notes</string>
+    <string name="search_start_body">Type a word from a title or from the text. Notes with a matching title come first.</string>
+    <string name="search_none_title">No notes match “%1$s”</string>
+    <string name="search_none_body">Check the spelling or try fewer words. Search looks through every title and all note text.</string>
+</resources>

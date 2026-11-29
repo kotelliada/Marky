@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,10 @@ import io.kotelliada.marky.feature.notes.presentation.list.NotesListViewModel
 import io.kotelliada.marky.feature.notes.presentation.list.NotesPaneRoot
 import io.kotelliada.marky.feature.notes.presentation.navigation.NotesListRoute
 import io.kotelliada.marky.feature.notes.presentation.navigation.notesGraph
+import io.kotelliada.marky.feature.search.presentation.navigation.SearchRoute
+import io.kotelliada.marky.feature.search.presentation.navigation.searchGraph
+import io.kotelliada.marky.feature.search.presentation.search.SearchLayout
+import io.kotelliada.marky.feature.search.presentation.search.SearchRoot
 import io.kotelliada.marky.resources.Res
 import io.kotelliada.marky.resources.note_deleted
 import kotlinx.coroutines.launch
@@ -86,8 +91,13 @@ private fun PhoneLayout() {
         notesGraph(
             onNoteClick = { navController.navigate(NoteRoute(it)) { launchSingleTop = true } },
             onNoteCreated = { navController.navigate(NoteRoute(it, isNew = true)) { launchSingleTop = true } },
-            onSearchClick = {},
+            onSearchClick = { navController.navigate(SearchRoute) { launchSingleTop = true } },
             snackbars = snackbars,
+        )
+        // Back from a note opened here returns to the results.
+        searchGraph(
+            onNoteClick = { navController.navigate(NoteRoute(it)) { launchSingleTop = true } },
+            onBackClick = { navController.navigateUp() },
         )
         noteGraph(
             layout = NoteLayout.Phone,
@@ -107,7 +117,8 @@ internal data object PaneEmptyRoute
 
 /**
  * Sidebar and note pane. The pane has its own back stack holding only the open note, so opening
- * another note clears the previous note's ViewModel and its last change is saved.
+ * another note clears the previous note's ViewModel and its last change is saved. Search
+ * replaces the list in the sidebar while the open note stays in view.
  */
 @Composable
 private fun SidebarLayout() {
@@ -126,6 +137,11 @@ private fun SidebarLayout() {
     val scope = rememberCoroutineScope()
     val noteDeleted = stringResource(Res.string.note_deleted)
     val rootFocus = remember { FocusRequester() }
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    val closeSearch: () -> Unit = {
+        isSearching = false
+        rootFocus.requestFocus()
+    }
 
     LaunchedEffect(Unit) { rootFocus.requestFocus() }
     LaunchedEffect(selectedId, selectedIsNew) {
@@ -144,6 +160,15 @@ private fun SidebarLayout() {
                 val action = when {
                     event.matches(NewNoteShortcut) -> NotesListAction.OnNewNoteClick
                     event.matches(ImportShortcut) -> NotesListAction.OnImportClick
+                    event.matches(SearchShortcut) -> {
+                        isSearching = true
+                        return@onPreviewKeyEvent true
+                    }
+                    // Esc closes search even while the note opened from it has focus.
+                    isSearching && event.matches(CloseSearchShortcut) -> {
+                        closeSearch()
+                        return@onPreviewKeyEvent true
+                    }
                     else -> null
                 } ?: return@onPreviewKeyEvent false
                 notesViewModel.onAction(action)
@@ -157,10 +182,22 @@ private fun SidebarLayout() {
             layout = NotesListLayout.Sidebar,
             onNoteClick = { select(it, false) },
             onNoteCreated = { select(it, true) },
-            onSearchClick = {},
+            onSearchClick = { isSearching = true },
             selectedNoteId = selectedId,
             onSelectedNoteChange = { select(it, false) },
             snackbars = snackbars,
+            sidebarContent = if (isSearching) {
+                {
+                    SearchRoot(
+                        layout = SearchLayout.Sidebar,
+                        onNoteClick = { select(it, false) },
+                        onClose = closeSearch,
+                        selectedNoteId = selectedId,
+                    )
+                }
+            } else {
+                null
+            },
             viewModel = notesViewModel,
         )
         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -193,3 +230,5 @@ private fun SidebarLayout() {
 
 private val NewNoteShortcut = MarkyShortcut.ctrl('n')
 private val ImportShortcut = MarkyShortcut.ctrl('o')
+private val SearchShortcut = MarkyShortcut.ctrl('f')
+private val CloseSearchShortcut = MarkyShortcut(MarkyShortcut.Key.Escape)
