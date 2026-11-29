@@ -276,6 +276,9 @@
           <tr><td class="muted">Note menu</td><td>Pin to top · Unpin · Export as .md · Delete note</td></tr>
           <tr><td class="muted">Delete confirmation</td><td>Delete “Lisbon trip”? The note is removed from this device. This can’t be undone. [Cancel] [Delete]</td></tr>
           <tr><td class="muted">Import failed</td><td>Couldn’t import “scan.pdf”. Choose a Markdown (.md) file. [Choose file]</td></tr>
+          <tr><td class="muted">Import, file can’t be read</td><td>Couldn’t import “notes.md”. The file can’t be read as text. [Choose file]</td></tr>
+          <tr><td class="muted">Import, note couldn’t be saved</td><td>Couldn’t import “notes.md”. Try again. [Try again]</td></tr>
+          <tr><td class="muted">Import, device full</td><td>Couldn’t import “notes.md”. This device is out of space. Free some space, then try again.</td></tr>
           <tr><td class="muted">Export finished</td><td>Exported “Lisbon trip.md”</td></tr>
           <tr><td class="muted">After deleting</td><td>Note deleted</td></tr>
           <tr><td class="muted">Export failed</td><td>Couldn’t export “Lisbon trip.md”. Try again or choose another place. [Try again]</td></tr>
@@ -528,6 +531,9 @@ const D = {
   dialog: () => panels(cells([["Delete confirmation over the scrim", `<div style="position:relative;height:300px;width:340px;max-width:100%;overflow:hidden;border-radius:8px;background:var(--mk-bg)"><div style="padding:16px;opacity:.9">${M.row({ n: n3 })}</div><div class="mk-scrim" style="animation:none">${M.deleteDialog(n3).replace("mk-dialog\"", "mk-dialog\" style=\"animation:none\"")}</div></div>`]])),
   snackbar: () => panels(cells([
     ["Import failed, with action", M.snack({ icon: "alert", msg: "Couldn’t import “scan.pdf”. Choose a Markdown (.md) file.", action: "Choose file" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
+    ["Import failed, file can’t be read", M.snack({ icon: "alert", msg: "Couldn’t import “notes.md”. The file can’t be read as text.", action: "Choose file" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
+    ["Import failed, note couldn’t be saved", M.snack({ icon: "alert", msg: "Couldn’t import “notes.md”. Try again.", action: "Try again" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
+    ["Import failed, device full", M.snack({ icon: "alert", msg: "Couldn’t import “notes.md”. This device is out of space. Free some space, then try again." }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
     ["Export finished", M.snack({ msg: "Exported “Lisbon trip.md”" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
     ["Export failed, with action", M.snack({ icon: "alert", msg: "Couldn’t export “Lisbon trip.md”. Try again or choose another place.", action: "Try again" }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
     ["Saving failed", M.snack({ icon: "alert", msg: "Couldn’t save “Lisbon trip”. Your changes are still here; Marky tries again as you type." }).replace('class="mk-snack"', 'class="mk-snack" style="animation:none"'), "phone"],
